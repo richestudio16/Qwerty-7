@@ -1,0 +1,405 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line Play Activity Tracker</title>
+<style>
+:root {
+  --bg:#081323; --card:#10243d; --input:#172e49;
+  --text:#eef6ff; --muted:#91aaca; --accent:#258cf0;
+  --border:#294361; --done:#39c99a;
+}
+body.light {
+  --bg:#edf6ff; --card:#fff; --input:#f1f7fd;
+  --text:#18324e; --muted:#6c829c; --accent:#258cf0;
+  --border:#d5e5f5; --done:#13a879;
+}
+* {box-sizing:border-box}
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:Arial,"Noto Sans Thai",sans-serif;
+  transition:.2s;
+}
+header {
+  padding:22px 18px 15px;
+  display:flex; justify-content:space-between; align-items:center;
+  position:sticky; top:0; background:var(--bg); z-index:5;
+}
+.logo {font-size:21px;font-weight:900;letter-spacing:1px}
+.logo small {display:block;font-size:10px;color:var(--accent);letter-spacing:2px}
+button {cursor:pointer;border:0;font:inherit}
+.theme {
+  background:var(--card);color:var(--text);
+  padding:10px 13px;border-radius:12px;
+}
+main {padding:10px 16px 110px;max-width:650px;margin:auto}
+.heading {font-size:21px;font-weight:bold;margin:12px 0 5px}
+.sub {color:var(--muted);font-size:13px;margin-bottom:20px}
+.card {
+  background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:17px;margin-bottom:15px;
+}
+.card-top {display:flex;justify-content:space-between;gap:8px}
+.card h3 {margin:0 0 7px;font-size:17px}
+.muted {color:var(--muted);font-size:12px}
+.status {
+  font-size:11px;color:var(--done);
+  background:color-mix(in srgb,var(--done) 13%,transparent);
+  padding:6px 10px;border-radius:20px;height:max-content;
+}
+.info {
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:13px;margin:17px 0;
+}
+.info span {display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.info b {font-size:13px;overflow-wrap:anywhere}
+hr {border:0;border-top:1px solid var(--border);margin:14px 0}
+.section-title {font-size:13px;font-weight:bold;margin:12px 0}
+.progress-item {margin:12px 0}
+.progress-label {display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px}
+.bar {height:7px;background:var(--input);border-radius:10px;overflow:hidden}
+.fill {height:100%;background:var(--accent);border-radius:10px}
+.checklist {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.check {
+  background:var(--input);padding:9px;border-radius:9px;
+  display:flex;align-items:center;gap:7px;font-size:12px;
+}
+.check input {accent-color:var(--accent);width:16px;height:16px}
+.check:has(input:checked) {opacity:.55;text-decoration:line-through}
+.actions {display:flex;gap:8px;margin-top:15px}
+.actions button {
+  background:var(--input);color:var(--text);
+  padding:9px 13px;border-radius:9px;font-size:12px;
+}
+.actions .delete {color:#ff7373}
+.fab {
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  background:var(--accent);color:white;padding:15px 27px;
+  border-radius:50px;font-weight:bold;font-size:15px;
+  box-shadow:0 7px 25px #1476d966;z-index:10;
+}
+.overlay {
+  display:none;position:fixed;inset:0;background:#000a;
+  z-index:20;align-items:flex-end;justify-content:center;
+}
+.overlay.show {display:flex}
+.modal {
+  background:var(--card);color:var(--text);
+  width:100%;max-width:600px;max-height:90vh;
+  overflow-y:auto;border-radius:22px 22px 0 0;padding:22px;
+}
+.modal h2 {font-size:19px;margin:0 0 18px}
+.field {margin-bottom:14px}
+.field label {display:block;font-size:12px;color:var(--muted);margin-bottom:7px}
+.field input,.field textarea {
+  width:100%;padding:12px;border-radius:10px;
+  border:1px solid var(--border);background:var(--input);
+  color:var(--text);font:inherit;font-size:14px;outline:none;
+}
+.field textarea {min-height:75px;resize:vertical}
+.field input:focus,.field textarea:focus {border-color:var(--accent)}
+.row {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.save {
+  width:100%;padding:14px;background:var(--accent);
+  color:white;border-radius:12px;font-weight:bold;margin-top:8px;
+}
+.cancel {
+  width:100%;padding:12px;background:var(--input);
+  color:var(--text);border-radius:12px;margin-top:8px;
+}
+.empty {text-align:center;padding:50px 10px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    LINE PLAY
+    <small>ACTIVITY TRACKER</small>
+  </div>
+  <button class="theme" onclick="toggleTheme()" id="themeBtn">☀️</button>
+</header>
+
+<main>
+  <div class="heading">รายการกิจของฉัน</div>
+  <div class="sub" id="count">ทั้งหมด 0 กิจ</div>
+  <div id="activities"></div>
+</main>
+
+<button class="fab" onclick="openModal()">＋ เพิ่มกิจ</button>
+
+<div class="overlay" id="overlay" onclick="outsideClose(event)">
+  <div class="modal">
+    <h2 id="modalTitle">✦ เพิ่มรายละเอียดกิจ</h2>
+    <form id="activityForm">
+      <input type="hidden" id="editId">
+
+      <div class="field">
+        <label>ชื่อผู้จัดกิจ (ผจ.)</label>
+        <input id="organizer" required placeholder="ชื่อผู้จัดกิจ">
+      </div>
+
+      <div class="field">
+        <label>รายละเอียดกิจ</label>
+        <textarea id="detail" placeholder="รายละเอียดของกิจนี้"></textarea>
+      </div>
+
+      <div class="field">
+        <label>วันที่และเวลาเดดไลน์ (Deadline)</label>
+        <input id="deadline" type="datetime-local" required>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>เลต (Late)</label>
+          <input id="late" placeholder="+30/day">
+        </div>
+        <div class="field">
+          <label>จำนวนคนลงกิจ</label>
+          <input id="people" type="number" min="0" value="0">
+        </div>
+      </div>
+
+      <hr>
+      <div class="section-title">✦ รายละเอียดการส่งใจ</div>
+
+      <div class="field">
+        <label>ชื่อตัวแทน (ตท.)</label>
+        <input id="rep" required placeholder="เช่น rch">
+      </div>
+
+      <div class="field">
+        <label>อิโมจิที่ต้องส่ง (คั่นด้วยเว้นวรรค)</label>
+        <input id="emojis" required placeholder="🚙 🍒">
+      </div>
+
+      <div class="field">
+        <label>จำนวนใจรวมทั้งหมด</label>
+        <input id="total" type="number" min="1" required placeholder="เช่น 60">
+      </div>
+
+      <p class="muted" id="preview">
+        ระบบจะกระจายจำนวนใจให้อิโมจิแต่ละตัวเท่าๆ กัน
+      </p>
+
+      <button class="save" type="submit">บันทึกกิจ</button>
+      <button class="cancel" type="button" onclick="closeModal()">ยกเลิก</button>
+    </form>
+  </div>
+</div>
+
+<script>
+let activities = JSON.parse(localStorage.getItem('lpActivities') || '[]');
+let dark = localStorage.getItem('lpTheme') !== 'light';
+
+function saveData() {
+  localStorage.setItem('lpActivities',JSON.stringify(activities));
+}
+
+function toggleTheme() {
+  dark = !dark;
+  document.body.classList.toggle('light',!dark);
+  document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+  localStorage.setItem('lpTheme',dark?'dark':'light');
+}
+
+document.body.classList.toggle('light',!dark);
+document.getElementById('themeBtn').textContent = dark?'☀️':'🌙';
+
+function openModal(id=null) {
+  document.getElementById('activityForm').reset();
+  document.getElementById('editId').value='';
+  document.getElementById('people').value=0;
+  document.getElementById('modalTitle').textContent='✦ เพิ่มรายละเอียดกิจ';
+
+  if(id) {
+    const a=activities.find(x=>x.id===id);
+    if(!a)return;
+    document.getElementById('editId').value=id;
+    document.getElementById('organizer').value=a.organizer;
+    document.getElementById('detail').value=a.detail;
+    document.getElementById('deadline').value=a.deadline;
+    document.getElementById('late').value=a.late;
+    document.getElementById('people').value=a.people;
+    document.getElementById('rep').value=a.rep;
+    document.getElementById('emojis').value=a.emojis.join(' ');
+    document.getElementById('total').value=a.total;
+    document.getElementById('modalTitle').textContent='✦ แก้ไขรายละเอียดกิจ';
+  }
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function outsideClose(e) {
+  if(e.target.id==='overlay')closeModal();
+}
+
+function makeTasks(rep,emojis,total) {
+  const tasks=[];
+  const base=Math.floor(total/emojis.length);
+  const remainder=total%emojis.length;
+
+  emojis.forEach((emoji,i)=>{
+    const amount=base+(i<remainder?1:0);
+    for(let n=1;n<=amount;n++) {
+      tasks.push({
+        rep,emoji,n,done:false
+      });
+    }
+  });
+  return tasks;
+}
+
+document.getElementById('emojis').addEventListener('input',updatePreview);
+document.getElementById('total').addEventListener('input',updatePreview);
+
+function updatePreview() {
+  const emojis=document.getElementById('emojis').value.trim().split(/\s+/).filter(Boolean);
+  const total=Number(document.getElementById('total').value);
+  if(!emojis.length||!total)return;
+  const base=Math.floor(total/emojis.length);
+  const remainder=total%emojis.length;
+  document.getElementById('preview').textContent=
+    emojis.map((e,i)=>e+' '+(base+(i<remainder?1:0))+' ใจ').join(' / ');
+}
+
+document.getElementById('activityForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const id=document.getElementById('editId').value;
+  const rep=document.getElementById('rep').value.trim();
+  const emojis=document.getElementById('emojis').value.trim().split(/\s+/).filter(Boolean);
+  const total=Number(document.getElementById('total').value);
+
+  if(!emojis.length||total<1)return;
+
+  const old=activities.find(a=>a.id===id);
+  const data={
+    id:id||String(Date.now()),
+    organizer:document.getElementById('organizer').value,
+    detail:document.getElementById('detail').value,
+    deadline:document.getElementById('deadline').value,
+    late:document.getElementById('late').value,
+    people:Number(document.getElementById('people').value)||0,
+    rep,emojis,total,
+    tasks:old && old.rep===rep &&
+      JSON.stringify(old.emojis)===JSON.stringify(emojis) &&
+      old.total===total
+      ? old.tasks : makeTasks(rep,emojis,total)
+  };
+
+  if(id)activities=activities.map(a=>a.id===id?data:a);
+  else activities.unshift(data);
+
+  saveData();
+  closeModal();
+  render();
+});
+
+function toggleTask(id,index) {
+  const a=activities.find(x=>x.id===id);
+  if(!a)return;
+  a.tasks[index].done=!a.tasks[index].done;
+  saveData();
+  render();
+}
+
+function deleteActivity(id) {
+  if(!confirm('ต้องการลบกิจนี้ใช่ไหม?'))return;
+  activities=activities.filter(a=>a.id!==id);
+  saveData();
+  render();
+}
+
+function formatDate(date) {
+  if(!date)return '-';
+  return new Date(date).toLocaleString('th-TH',{
+    dateStyle:'medium',timeStyle:'short'
+  });
+}
+
+function render() {
+  const root=document.getElementById('activities');
+  document.getElementById('count').textContent=
+    'ทั้งหมด '+activities.length+' กิจ';
+
+  if(!activities.length) {
+    root.innerHTML='<div class="empty">✦<br><br>ยังไม่มีกิจ<br>กดปุ่มเพิ่มกิจเพื่อเริ่มต้น</div>';
+    return;
+  }
+
+  root.innerHTML=activities.map(a=>{
+    const done=a.tasks.filter(t=>t.done).length;
+    const percent=a.total?done/a.total*100:0;
+    const groups=a.emojis.map(emoji=>{
+      const tasks=a.tasks.filter(t=>t.emoji===emoji);
+      const completed=tasks.filter(t=>t.done).length;
+      const checks=tasks.map(t=>{
+        const index=a.tasks.indexOf(t);
+        return `<label class="check">
+          <input type="checkbox" ${t.done?'checked':''}
+          onchange="toggleTask('${a.id}',${index})">
+          <span>${escapeHTML(t.rep)} ${escapeHTML(t.emoji)} ${t.n}</span>
+        </label>`;
+      }).join('');
+
+      return `<div class="progress-item">
+        <div class="progress-label">
+          <b>${escapeHTML(a.rep)} ${escapeHTML(emoji)}</b>
+          <span>${completed}/${tasks.length}</span>
+        </div>
+        <div class="bar"><div class="fill" style="width:${tasks.length?completed/tasks.length*100:0}%"></div></div>
+        <div class="checklist" style="margin-top:10px">${checks}</div>
+      </div>`;
+    }).join('');
+
+    return `<article class="card">
+      <div class="card-top">
+        <div>
+          <h3>${escapeHTML(a.organizer)}</h3>
+          <div class="muted">ผู้จัดกิจ (ผจ.)</div>
+        </div>
+        <span class="status">${done===a.total?'ส่งครบแล้ว':'กำลังดำเนินการ'}</span>
+      </div>
+
+      ${a.detail?`<p style="font-size:13px;line-height:1.6">${escapeHTML(a.detail)}</p>`:''}
+
+      <div class="info">
+        <div><span>Deadline</span><b>${formatDate(a.deadline)}</b></div>
+        <div><span>Late</span><b>${escapeHTML(a.late||'-')}</b></div>
+        <div><span>จำนวนคนลงกิจ</span><b>${a.people} คน</b></div>
+        <div><span>จำนวนใจรวม</span><b>${a.total} ใจ</b></div>
+      </div>
+
+      <hr>
+      <div class="section-title">รายการส่งใจ</div>
+      <div class="progress-label">
+        <b>ความคืบหน้ารวม</b><b>${done}/${a.total} ใจ</b>
+      </div>
+      <div class="bar"><div class="fill" style="width:${percent}%"></div></div>
+
+      ${groups}
+      <div class="actions">
+        <button onclick="openModal('${a.id}')">✎ แก้ไขกิจ</button>
+        <button class="delete" onclick="deleteActivity('${a.id}')">ลบกิจ</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g,c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;',
+    '"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+
+render();
+</script>
+</body>
+  </html>
+  
